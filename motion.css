@@ -142,3 +142,4 @@ html.js .rv,html.js [data-stagger]>*{opacity:1!important;transform:none!importan
 @media(max-width:719px){.hero .scroll-next{order:8}.hero h1{font-size:clamp(46px,15vw,80px)}.fit>div,.skills>div{display:block}.fit dt{margin-bottom:10px}.scene-layout .morph-stage{height:220px}.hero .neural-stage{min-height:180px;height:200px}.fact b{font-size:clamp(24px,6vw,38px)}.sh h2{font-size:clamp(30px,8vw,48px)}}
 .project-summary{display:none;color:var(--mu);font-size:14px;line-height:1.55;margin-bottom:22px}
 .project-entry:has(button[aria-pressed=true]) .project-summary{display:block}
+@media(max-width:719px){.hero{align-items:stretch}.hero .neural-stage{width:100%}}
