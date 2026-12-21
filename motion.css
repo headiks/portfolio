@@ -155,3 +155,28 @@ html.js .rv,html.js [data-stagger]>*{opacity:1!important;transform:none!importan
  :root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) :is(h1,.sh h2,.fact b,.st b,.aw-big b,.foot h2) * {color:inherit!important}
 }
 .particle-overlay{pointer-events:none;position:fixed;inset:0;z-index:5}
+/* Expertise: one large legible volumetric illustration, readable descriptions,
+   and accessible controls. No decorative cursor ring. */
+.about-grid{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,5vw,64px);font-size:clamp(16px,1.6vw,21px);line-height:1.55}
+.about-grid p:last-child{color:var(--ac);font:500 14px/1.8 ui-monospace,monospace}
+.expertise-layout{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;margin-bottom:0}
+.expert-visual{min-width:0;display:grid;grid-template-rows:1fr auto;align-content:center;border:1px solid var(--ln);background:radial-gradient(ellipse at center,color-mix(in srgb,var(--indigo) 12%,transparent),transparent 74%)}
+.expert-visual .morph-stage{height:clamp(260px,34vw,460px);min-height:0;background:none}
+.expert-visual .morph-stage::before{inset:8%;border-radius:0;border-color:var(--ln);opacity:.28;clip-path:polygon(0 0,15% 0,15% 1%,1% 1%,1% 15%,0 15%,0 0,100% 0,100% 15%,99% 15%,99% 1%,85% 1%,85% 0,100% 0,100% 100%,85% 100%,85% 99%,99% 99%,99% 85%,100% 85%,100% 100%,0 100%,0 85%,1% 85%,1% 99%,15% 99%,15% 100%)}
+.expert-label{margin:0 12px 22px;text-align:center;color:var(--ac);font:750 clamp(28px,4vw,48px)/1.2 var(--font);min-height:1.2em;letter-spacing:-.03em}
+.shape-switch button{display:grid;gap:7px;padding:14px 0 15px 16px;border-left:2px solid transparent;transition:border-color .2s,background .2s;font-size:clamp(20px,2.1vw,30px)}
+.shape-switch button strong{font-weight:650}
+.shape-switch button span{font:400 14px/1.45 var(--font);color:var(--mu)}
+.shape-switch button[aria-pressed=true]{border-left-color:var(--ac);background:color-mix(in srgb,var(--ac) 5%,transparent)}
+:root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) .expert-label{color:transparent!important}
+@media(prefers-reduced-motion:reduce){:root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) .expert-label{color:var(--ac)!important}}
+@media(max-width:900px){.expertise-layout,.about-grid{grid-template-columns:1fr;gap:20px}.expert-visual .morph-stage{height:270px}.expert-label{margin-bottom:16px}}
+.expert-detail{display:none}
+@media(max-width:900px){
+ .expertise-layout .shape-switch{order:-1;display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+ .expertise-layout .shape-switch button{width:auto;padding:9px 11px;display:block;font-size:14px;border:1px solid var(--ln)}
+ .expertise-layout .shape-switch button[aria-pressed=true]{border-color:var(--ac)}
+ .expertise-layout .shape-switch button span{display:none!important}
+ .expert-detail{display:block;color:var(--mu);font-size:14px;text-align:center;padding:0 12px 17px;margin:0}
+ .expert-label{margin-bottom:8px}
+}
