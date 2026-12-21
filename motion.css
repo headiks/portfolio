@@ -1,0 +1,31 @@
+
+/* Atmospheric motion: intentionally subtle, framework-free, and theme aware. */
+.hero { position: relative; isolation: isolate; overflow: hidden; }
+.hero-l, .facts { position: relative; z-index: 1; }
+.hero-atmosphere { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .8; }
+.hero-atmosphere canvas { display: block; width: 100%; height: 100%; }
+:root { --ambient-particle: 236, 48, 19; }
+:root[data-theme="dark"] { --ambient-particle: 255, 90, 58; }
+.hero::after { content: ""; position: absolute; width: min(52vw, 460px); aspect-ratio: 1; right: -17%; top: -40%; border: 1px solid rgba(var(--ambient-particle), .09); border-radius: 50%; box-shadow: 0 0 0 54px rgba(var(--ambient-particle), .018), 0 0 0 110px rgba(var(--ambient-particle), .012); pointer-events: none; z-index: 0; }
+.hero-l h1 { perspective: 700px; }
+.hero-l h1 .ln { transform-origin: 12% 50%; transition: transform .6s var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  .hero-l h1:hover .ln:first-child { transform: rotateY(-3deg) translateX(2px); }
+  .hero-l h1:hover .ln:last-child { transform: rotateY(3deg) translateX(2px); }
+  .fact { transform-style: preserve-3d; transition: background .3s var(--ease), box-shadow .3s var(--ease); }
+  .fact:hover { background: var(--sf); box-shadow: inset 0 3px 0 var(--ac); }
+  .fact b { transition: transform .35s var(--ease); }
+  .fact:hover b { transform: translateZ(12px) translateY(-2px); }
+  .fit > div { transition: background .25s ease, box-shadow .25s ease; }
+  .fit > div:hover { background: var(--sf); box-shadow: inset 3px 0 var(--ac); }
+  .tags li { transition: background .22s ease, color .22s ease, border-color .22s ease; }
+  .tags li:hover { color: var(--on); background: var(--ac); border-color: var(--ac); }
+  .btn { position: relative; overflow: hidden; }
+  .btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.18) 50%, transparent 75%); transform: translateX(-140%); transition: transform .6s ease; pointer-events: none; }
+  .btn:hover::after { transform: translateX(140%); }
+}
+@media (max-width: 719px) { .hero::after { right: -40%; top: -15%; } .hero-atmosphere { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-atmosphere { display: none; }
+  .hero-l h1 .ln, .fact, .fact b, .fit > div, .tags li { transform: none !important; }
+}
