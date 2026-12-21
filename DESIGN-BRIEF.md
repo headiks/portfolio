@@ -40,3 +40,9 @@ Every `mailto:` link (header, hero button, mobile bar, footer) opens `#mailpop` 
 
 ## Content rules
 Facts and numbers come from the résumé; do not invent or round them. Not claimed on purpose: MCP, LangGraph, team training.
+
+## Neural particle redesign (supersedes original visual direction)
+- Default dark theme: #080C10 background, #20E3CF accent, #687DFF secondary, #DCE8ED text. Light theme remains selectable.
+- Semantic text is preserved; WebGL points reconstruct glyph shapes from actual DOM typography. GSAP morphs from scattered positions to readable glyphs. A 3D neural graph responds to pointer motion.
+- `motion.js` is the source, `motion.bundle.js` is the checked-in browser bundle built with Three.js, GSAP and esbuild. No external runtime CDN or font required. Rebuild with `npm ci && npm run build`.
+- Pause control and reduced motion restore real DOM text. WebGL unavailable/context lost falls back to text and static graphics. Prefer a local HTTP server.

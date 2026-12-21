@@ -42,7 +42,7 @@
       btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-theme-btn') === t));
     }
   }
-  root.setAttribute('data-theme', readTheme() === 'dark' ? 'dark' : 'light'); // before first paint
+  root.setAttribute('data-theme', readTheme() === 'light' ? 'light' : 'dark'); // before first paint
 
   // Email: every mailto link opens a small panel with the address and a copy button.
   var popFrom = null, copyTimer;
@@ -149,7 +149,7 @@
         if (!e.isIntersecting) return;
         e.target.classList.add('in');
         io.unobserve(e.target);
-        countUp(e.target);
+        // Metrics retain their real values; particle morph animates the typography.
       });
     }, { rootMargin: '0px 0px -10% 0px' });
     each('.rv, [data-stagger], [data-io]', function (el) { io.observe(el); });

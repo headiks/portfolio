@@ -1,22 +1,19 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="dark light">
 <title>Александр Егоров — AI-инженер: LLM, агенты, RAG</title>
 <meta name="description" content="Портфолио Александра Егорова: AI-инженер, LLM-ассистенты, агенты, RAG, Python. Облачные и офлайн-решения, CV на производстве.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Александр Егоров — AI-инженер: LLM, агенты, RAG">
 <meta property="og:description" content="LLM-ассистенты, агенты и RAG на данных компании — от идеи до работающей системы. Python, облако и офлайн.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ec3013'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='700' text-anchor='middle' fill='white'%3EAE%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&amp;display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2320E3CF'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='700' text-anchor='middle' fill='%23080C10'%3EAE%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="motion.css">
 <script src="app.js"></script>
-<script src="motion.js" defer></script>
+<script src="motion.bundle.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main"><span lang="ru">К содержимому</span><span lang="en">Skip to content</span></a>
@@ -24,11 +21,11 @@
 <header class="top">
   <div class="top-in">
     <div class="theme" role="group" aria-label="Theme / Тема">
-      <button type="button" data-theme-btn="light" aria-pressed="true">
+      <button type="button" data-theme-btn="light" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
         <span class="sr"><span lang="ru">Светлая тема</span><span lang="en">Light theme</span></span>
       </button>
-      <button type="button" data-theme-btn="dark" aria-pressed="false">
+      <button type="button" data-theme-btn="dark" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="miter" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
         <span class="sr"><span lang="ru">Тёмная тема</span><span lang="en">Dark theme</span></span>
       </button>
@@ -39,6 +36,7 @@
       <a href="mailto:head3ker@yandex.ru">Email</a>
       <a href="tel:+79206935567">+7 920 693-55-67</a>
     </nav>
+    <button type="button" class="motion-toggle" aria-pressed="false" hidden><span lang="ru">Пауза</span><span lang="en">Pause</span></button>
     <div class="lang" role="group" aria-label="Language / Язык">
       <button type="button" data-lang-btn="ru" aria-pressed="true">RU</button>
       <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
@@ -85,11 +83,17 @@
         <span lang="en">Open to: full-time, part-time, project work · business trips yes, relocation no · self-employed</span>
       </p>
     </div>
-    <div class="facts" data-stagger>
+    <div class="hero-r">
+      <div class="neural-stage" aria-hidden="true">
+        <div class="neural-grid"></div><div class="neural-orbit"></div>
+        <div class="neural-label"><span>AI / ML</span><span>LLM · RAG · CV</span></div>
+      </div>
+      <div class="facts" data-stagger>
       <p class="fact"><b><span class="cnt" data-to="4">4</span> <span lang="ru">года</span><span lang="en">years</span></b><span><span lang="ru">коммерческого опыта, 3+ на Python</span><span lang="en">commercial experience, 3+ in Python</span></span></p>
       <p class="fact"><b>−<span class="cnt" data-to="70">70</span>%</b><span><span lang="ru">ручной работы на контроле качества (CV, завод)</span><span lang="en">manual work in quality control (CV, factory)</span></span></p>
       <p class="fact"><b>+<span class="cnt" data-to="25">25</span>%</b><span><span lang="ru">скорость разработки и проверки кода (LLM-агенты)</span><span lang="en">faster coding and code review (LLM agents)</span></span></p>
       <p class="fact"><b><span class="cnt" data-to="2">2</span> <span lang="ru">место</span><span lang="en">place</span></b><span>Yandex ML Challenge</span></p>
+      </div>
     </div>
   </section>
 

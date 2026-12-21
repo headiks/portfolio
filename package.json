@@ -1,0 +1,14 @@
+{
+  "name": "neural-portfolio",
+  "private": true,
+  "scripts": {
+    "build": "esbuild motion.js --bundle --minify --legal-comments=inline --format=iife --outfile=motion.bundle.js"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "gsap": "3.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
