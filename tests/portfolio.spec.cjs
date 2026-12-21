@@ -36,3 +36,17 @@ test('failed animation remains accessible and reduced motion uses normal text',a
  await expect(page.locator('html')).toHaveAttribute('data-motion','paused');
  expect(await page.locator('h1 .ln').first().evaluate(e=>getComputedStyle(e).color)).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
 });
+test('updated resume dates, experience metrics and RU/EN agree',async({page})=>{
+ await page.goto('./');
+ await expect(page.locator('#tab-sme .tl-when [lang=ru]')).toHaveText('Ноябрь 2023 — ноябрь 2024 · 1 год');
+ await expect(page.locator('#panel-sme .when [lang=ru]')).toHaveText('Ноябрь 2023 — ноябрь 2024 · 1 год');
+ await expect(page.locator('.fact').first()).toContainText('3');
+ await expect(page.locator('.about [lang=ru]')).toContainText('Более 3 лет коммерческого опыта');
+ await expect(page.locator('.about [lang=ru]')).toContainText('более 2 лет разработки на Python');
+ await expect(page.locator('#tab-smarta .tl-when [lang=ru]')).toHaveText('Март 2026 — настоящее время');
+ await page.locator('[data-lang-btn=en]').click();
+ await expect(page.locator('#tab-sme .tl-when [lang=en]')).toHaveText('Nov 2023 — Nov 2024 · 1 year');
+ await expect(page.locator('.about [lang=en]')).toContainText('over 3 years of commercial experience');
+ await expect(page.locator('#tab-smarta .tl-when [lang=en]')).toHaveText('Mar 2026 — present');
+ await expect(page.locator('#skills')).not.toContainText('k3s');
+});
