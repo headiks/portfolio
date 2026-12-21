@@ -34,7 +34,7 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  gl_PointSize=clamp(uPoint*(.76+aSeed*.55)*persp*uDpr,1.,3.8);
 }`;
-const fragment=`uniform vec3 uColor,uIndigo;varying float vSeed,vDepth,vAlpha;void main(){float d=length(gl_PointCoord-.5);float a=1.-smoothstep(.20,.50,d);float depth=clamp(.65+vDepth*.004,.40,1.);vec3 c=mix(uColor,uIndigo,smoothstep(.70,.99,vSeed)*.75);gl_FragColor=vec4(c,a*vAlpha*depth*(.72+vSeed*.28));}`;
+const fragment=`uniform vec3 uColor,uIndigo;uniform float uBrightness;varying float vSeed,vDepth,vAlpha;void main(){float d=length(gl_PointCoord-.5);float a=1.-smoothstep(.20,.50,d);float depth=clamp(.65+vDepth*.004,.40,1.);vec3 c=mix(uColor,uIndigo,smoothstep(.70,.99,vSeed)*.75);gl_FragColor=vec4(c,a*vAlpha*min(1.,depth*(.72+vSeed*.28)*uBrightness));}`;
 function invalidate(){dirty=true;wake()}
 function labelFor(e){if(e.matches('h1'))return [...e.querySelectorAll('span[lang="'+root.lang+'"] .ln')].map(x=>x.innerText).join('\n');return e.innerText.trim().replace(/\s+/g,' ')}
 function bounds(rec){const e=rec.e,b=e.getBoundingClientRect();if(!rec.isText||e.matches('h1,.aw-big b'))return b;
@@ -42,7 +42,7 @@ function bounds(rec){const e=rec.e,b=e.getBoundingClientRect();if(!rec.isText||e
  return {left:b.left+rec.measure.offset,top:b.top,width:rec.measure.width,height:b.height,bottom:b.bottom}
 }
 function makeRecord(e){const isText=e.matches(textSelector),full=e.matches('.aw-big b'),rec={e,isText,full,kind:'',label:'',w:0,h:0,start:0,depth:0,visible:false,anchor:new Vector2(),t:1,rotation:0,capacity:0};
- if(renderer){rec.g=new BufferGeometry();rec.material=new ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{uMorph:{value:1},uTime:{value:0},uDpr:{value:1},uAngle:{value:0},uTilt:{value:0},uIdle:{value:1},uPoint:{value:CONFIG.pointSize},uD:{value:D},uRadius:{value:CONFIG.pointerRadius},uForce:{value:CONFIG.pointerMax},uAnchor:{value:rec.anchor},uPointer:{value:smooth},uTrail:{value:trail},uColor:{value:new Color(CONFIG.turquoise)},uIndigo:{value:new Color(CONFIG.indigo)}},vertexShader:vertex,fragmentShader:fragment});rec.obj=new Points(rec.g,rec.material);rec.obj.frustumCulled=false;rec.obj.visible=false;scene.add(rec.obj)}
+ if(renderer){rec.g=new BufferGeometry();rec.material=new ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{uMorph:{value:1},uTime:{value:0},uDpr:{value:1},uAngle:{value:0},uTilt:{value:0},uIdle:{value:1},uPoint:{value:rec.isText?CONFIG.textPointSize:CONFIG.pointSize},uBrightness:{value:rec.isText?CONFIG.textBrightness:1},uD:{value:D},uRadius:{value:CONFIG.pointerRadius},uForce:{value:CONFIG.pointerMax},uAnchor:{value:rec.anchor},uPointer:{value:smooth},uTrail:{value:trail},uColor:{value:new Color(CONFIG.turquoise)},uIndigo:{value:new Color(CONFIG.indigo)}},vertexShader:vertex,fragmentShader:fragment});rec.obj=new Points(rec.g,rec.material);rec.obj.frustumCulled=false;rec.obj.visible=false;scene.add(rec.obj)}
  return rec}
 function allocate(rec,n){const capacity=Math.max(n,rec.capacity);if(capacity===rec.capacity)return;const old=rec.capacity;
  for(const key of ['from','to','alpha','nextAlpha','seed']){const k=(key==='from'||key==='to')?3:1,a=new Float32Array(capacity*k);if(rec[key])a.set(rec[key]);rec[key]=a}
@@ -82,7 +82,7 @@ function canvasDraw(rec,angle,tilt,idle){const c=Math.cos(angle),s=Math.sin(angl
  let x=rec.from[j]+(rec.to[j]-rec.from[j])*t+idle*Math.sin(clock*f+q),y=rec.from[j+1]+(rec.to[j+1]-rec.from[j+1])*t+idle*Math.sin(clock*f*.83+q*1.3),z=rec.from[j+2]+(rec.to[j+2]-rec.from[j+2])*t+idle*Math.cos(clock*f*.69+q*2.7);
  const xx=x*c-z*s,zz=x*s+z*c,yy=y*ct-zz*st;z=y*st+zz*ct;const p=D/(D-z);x=xx*p+ax;y=yy*p+ay;
  let fx=0,fy=0;for(const m of [smooth,trail]){const dx=x-m.x,dy=y-m.y,dist=Math.hypot(dx,dy),weight=1-ease(clamp(dist/CONFIG.pointerRadius,0,1));if(dist>.01){fx+=dx/dist*weight*CONFIG.pointerMax*.5*pointerStrength;fy+=dy/dist*weight*CONFIG.pointerMax*.5*pointerStrength}}
- ctx.globalAlpha=alpha*clamp(.65+z*.004,.4,1)*(.72+seed*.28);ctx.fillStyle=root.dataset.theme==='light'?'#007e76':seed>.85?CONFIG.indigo:CONFIG.turquoise;const dot=CONFIG.pointSize*(.76+seed*.55)*p;ctx.fillRect(innerWidth/2+x+fx-dot/2,innerHeight/2-y-fy-dot/2,dot,dot)
+ ctx.globalAlpha=alpha*Math.min(1,clamp(.65+z*.004,.4,1)*(.72+seed*.28)*(rec.isText?CONFIG.textBrightness:1));ctx.fillStyle=root.dataset.theme==='light'?'#007e76':seed>.85?CONFIG.indigo:CONFIG.turquoise;const dot=(rec.isText?CONFIG.textPointSize:CONFIG.pointSize)*(.76+seed*.55)*p;ctx.fillRect(innerWidth/2+x+fx-dot/2,innerHeight/2-y-fy-dot/2,dot,dot)
  }ctx.globalAlpha=1
 }
 function draw(now){raf=0;if(paused||lost||document.hidden)return;const dt=last?Math.min((now-last)/1000,.10):1/60;last=now;clock+=dt;
@@ -97,7 +97,7 @@ function draw(now){raf=0;if(paused||lost||document.hidden)return;const dt=last?M
   rec.t=morphEase(clamp((clock-rec.start)/CONFIG.morph,0,1));const angle=rec.full?clock*2*Math.PI/CONFIG.rotationSeconds:rec.isText?.19*Math.sin(clock*.34):clock*2*Math.PI/CONFIG.rotationSeconds;
   const tilt=(rec.full?.12:rec.isText?.045:.13)*Math.sin(clock*.23),idle=clamp(Math.min(b.width,b.height)*CONFIG.idle,.45,2.4);
   if(frame%8===0||!rec.e.dataset.particleAngle)rec.e.dataset.particleAngle=angle.toFixed(3);
-  if(renderer){const u=rec.material.uniforms;u.uMorph.value=rec.t;u.uTime.value=clock;u.uDpr.value=renderer.getPixelRatio();u.uAngle.value=angle;u.uTilt.value=tilt;u.uIdle.value=idle;u.uForce.value=pointerStrength*Math.min(CONFIG.pointerMax,Math.max(1,Math.min(b.width,b.height)*.025));u.uColor.value.set(root.dataset.theme==='light'?'#007e76':CONFIG.turquoise).convertLinearToSRGB();u.uIndigo.value.set(CONFIG.indigo).convertLinearToSRGB()}else canvasDraw(rec,angle,tilt,idle);
+  if(renderer){const u=rec.material.uniforms;u.uMorph.value=rec.t;u.uTime.value=clock;u.uDpr.value=renderer.getPixelRatio();u.uAngle.value=angle;u.uTilt.value=tilt;u.uIdle.value=idle;u.uForce.value=pointerStrength*Math.min(CONFIG.pointerMax,CONFIG.pointerMultiplier*Math.max(1,Math.min(b.width,b.height)*.025));u.uColor.value.set(root.dataset.theme==='light'?'#007e76':CONFIG.turquoise).convertLinearToSRGB();u.uIndigo.value.set(CONFIG.indigo).convertLinearToSRGB()}else canvasDraw(rec,angle,tilt,idle);
   rec.e.classList.add('particle-ready');total+=rec.n;
   const d=Math.abs(b.top+b.height/2-innerHeight*.43)-(rec.isText?0:150);
   if(d<dist){dist=d;focus=rec}

@@ -3,7 +3,7 @@ import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js';
 import {Mesh,Vector3} from 'three';
 import fontData from './particle-font.json';
-export const CONFIG={desktop:9500,mobile:4200,min:1800,dpr:1.35,morph:1.35,turquoise:'#20E3CF',indigo:'#687DFF',spacing:3.8,pointSize:1.65,depth:.29,idle:.009,rotationSeconds:30,pointerRadius:32,pointerMax:3.2,pointerResponse:7,returnResponse:4,projectionDistance:900};
+export const CONFIG={desktop:9500,mobile:4200,min:1800,dpr:1.35,morph:1.35,turquoise:'#20E3CF',indigo:'#687DFF',spacing:3.8,pointSize:1.65,textPointSize:1.95,textBrightness:1.6,depth:.29,idle:.009,rotationSeconds:30,pointerRadius:32,pointerMax:6.4,pointerMultiplier:2,pointerResponse:7,returnResponse:4,projectionDistance:900};
 const font=new Font(fontData);
 export function textSurface(label,w,h,{spacing=CONFIG.spacing,full=false,align='left'}={}){
  const lines=label.split('\n').filter(Boolean),geos=lines.map(line=>new TextGeometry(line,{font,size:100,depth:100*CONFIG.depth,curveSegments:5,bevelEnabled:false}));
