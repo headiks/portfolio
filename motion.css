@@ -143,3 +143,5 @@ html.js .rv,html.js [data-stagger]>*{opacity:1!important;transform:none!importan
 .project-summary{display:none;color:var(--mu);font-size:14px;line-height:1.55;margin-bottom:22px}
 .project-entry:has(button[aria-pressed=true]) .project-summary{display:block}
 @media(max-width:719px){.hero{align-items:stretch}.hero .neural-stage{width:100%}}
+#project-stage{align-self:start}
+@media(min-width:901px){#project-stage{position:sticky;top:100px}}
