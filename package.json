@@ -2,13 +2,16 @@
   "name": "neural-portfolio",
   "private": true,
   "scripts": {
-    "build": "esbuild motion.js --bundle --minify --legal-comments=inline --format=iife --outfile=motion.bundle.js"
+    "build": "esbuild motion.js --bundle --minify --legal-comments=inline --format=iife --outfile=motion.bundle.js",
+    "stage": "mkdir -p .build/portfolio && cp index.html styles.css motion.css app.js motion.bundle.js .build/portfolio/ && cp -R assets .build/portfolio/",
+    "test": "playwright test"
   },
   "dependencies": {
-    "three": "0.180.0",
-    "gsap": "3.13.0"
+    "gsap": "3.13.0",
+    "three": "0.180.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "esbuild": "0.25.12"
   }
 }

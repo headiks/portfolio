@@ -1,192 +1,25 @@
-import { WebGLRenderer, Scene, OrthographicCamera, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, ShaderMaterial, Points, Color, Group, LineSegments, LineBasicMaterial, Vector2, Vector3 } from 'three';
-import { gsap } from 'gsap';
-
-const root = document.documentElement;
-const media = matchMedia('(prefers-reduced-motion: reduce)');
-const toggle = document.querySelector('.motion-toggle');
-const stage = document.querySelector('.neural-stage');
-const selector = 'h1 .ln i, .fact b, .st b, .aw-big b, .sh h2, .foot h2';
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-let paused = media.matches, dirty = true, lost = false;
-let overlay, renderer, neural, camera, neuralCamera, scene, netScene, netGroup, netPoints;
-let raf = 0, last = 0, time = 0, pointer = new Vector2(-1e4,-1e4), tilt = new Vector2(), desired = new Vector2();
-let records = [];
-const raster = document.createElement('canvas');
-const ctx = raster.getContext('2d', {willReadFrequently:true});
-const targetVertex = `
-attribute vec3 scatter;
-attribute float seed;
-uniform float morph;
-uniform float clock;
-uniform float ratio;
-uniform float size;
-uniform vec2 mouse;
-varying float vSeed;
-varying float vAlpha;
-void main(){
-  vec3 p=mix(scatter,position,morph);
-  float phase=clock*1.35+seed*37.;
-  p.xy+=vec2(sin(phase),cos(phase*1.17))*(.32+.25*seed);
-  vec2 d=p.xy-mouse;
-  float dist=length(d);
-  p.xy+=normalize(d+vec2(.001))*max(0.,1.-dist/72.)*14.*morph;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-  gl_PointSize=ratio*size*(.84+.32*seed);
-  vSeed=seed;
-  vAlpha=.8+.2*sin(phase*.55);
-}`;
-const pointFragment = `
-uniform vec3 tint;
-uniform vec3 secondary;
-varying float vSeed;
-varying float vAlpha;
-void main(){
-  float d=length(gl_PointCoord-.5);
-  float opacity=1.-smoothstep(.25,.5,d);
-  if(opacity<.02) discard;
-  gl_FragColor=vec4(mix(tint,secondary,smoothstep(.82,1.,vSeed)*.7),opacity*vAlpha);
-}`;
-const networkVertex = `
-attribute float seed;
-uniform float clock;
-uniform float ratio;
-varying float vSeed;
-varying float vAlpha;
-void main(){
-  vec3 p=position*(1.+.035*sin(clock*1.5+seed*20.));
-  vec4 mv=modelViewMatrix*vec4(p,1.);
-  gl_Position=projectionMatrix*mv;
-  gl_PointSize=ratio*(2.5+4.0*seed)*clamp(4.0/-mv.z,.65,1.8);
-  vSeed=seed;
-  vAlpha=.64+.36*sin(clock*2.+seed*31.);
-}`;
-function color(token) {return new Color(getComputedStyle(root).getPropertyValue(token).trim());}
-function setMode() {
-  root.dataset.motion=paused?'paused':'active';
-  toggle.hidden=false; toggle.setAttribute('aria-pressed',String(paused));
-  toggle.querySelector('[lang=ru]').textContent=paused?'Движение':'Пауза';
-  toggle.querySelector('[lang=en]').textContent=paused?'Motion':'Pause';
-  if(paused){cancelAnimationFrame(raf);raf=0;last=0;records.forEach(r=>r.el.classList.remove('particle-ready'));if(overlay)overlay.style.display='none';if(neural)neural.domElement.style.display='none';}
-  else {if(overlay)overlay.style.display='';if(neural)neural.domElement.style.display='';dirty=true; wake();}
-}
-function wake(){if(!paused&&!lost&&!document.hidden&&!raf)raf=requestAnimationFrame(frame);}
-function fallback(){lost=true;paused=true;setMode();}
-function buildRecord(el){
-  const rect=el.getBoundingClientRect();
-  if(rect.width<2||rect.height<2||getComputedStyle(el).visibility==='hidden')return null;
-  const w=Math.ceil(rect.width), h=Math.ceil(rect.height);
-  raster.width=w;raster.height=h;
-  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-  let node;
-  while((node=walker.nextNode())){
-    const parent=node.parentElement, style=getComputedStyle(parent);
-    if(!parent.getClientRects().length||style.display==='none')continue;
-    ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
-    ctx.textBaseline='middle';ctx.fillStyle='#fff';
-    const range=document.createRange();
-    for(let i=0;i<node.length;i++){
-      if(/\s/.test(node.data[i]))continue;
-      range.setStart(node,i);range.setEnd(node,i+1);
-      const r=range.getBoundingClientRect();
-      if(r.width&&r.height)ctx.fillText(node.data[i],r.left-rect.left,r.top-rect.top+r.height*.5);
-    }
-  }
-  const pixels=ctx.getImageData(0,0,w,h).data;
-  const size=parseFloat(getComputedStyle(el).fontSize);
-  const step=size>=66?2.6:size>=34?2.1:1.55;
-  const pos=[],spread=[],seeds=[];
-  for(let y=1;y<h;y+=step)for(let x=1;x<w;x+=step){
-    if(pixels[(Math.floor(y)*w+Math.floor(x))*4+3]<122)continue;
-    let seed=Math.random();
-    pos.push(x,-y,0);spread.push(x+(Math.random()-.5)*Math.min(180,w*.7),-y+(Math.random()-.5)*90,(seed-.5)*40);seeds.push(seed);
-  }
-  if(pos.length<18)return null;
-  const geom=new BufferGeometry();
-  geom.setAttribute('position',new Float32BufferAttribute(pos,3));
-  geom.setAttribute('scatter',new Float32BufferAttribute(spread,3));
-  geom.setAttribute('seed',new Float32BufferAttribute(seeds,1));
-  const isAccent=el.matches('h1 .ln i,.fact b,.st b,.aw-big b,.foot h2');
-  const mat=new ShaderMaterial({vertexShader:targetVertex,fragmentShader:pointFragment,transparent:true,depthTest:false,depthWrite:false,uniforms:{morph:{value:0},clock:{value:0},ratio:{value:renderer.getPixelRatio()},size:{value:step*1.24},mouse:{value:new Vector2(-1e4,-1e4)},tint:{value:color(isAccent?'--ac':'--fg')},secondary:{value:color('--indigo')}}});
-  const obj=new Points(geom,mat);obj.frustumCulled=false;obj.visible=false;scene.add(obj);
-  return {el,obj,mat,shown:false};
-}
-function rebuild(){
-  for(const r of records){r.el.classList.remove('particle-ready');gsap.killTweensOf(r.mat.uniforms.morph);scene.remove(r.obj);r.obj.geometry.dispose();r.mat.dispose();}
-  records=Array.from(document.querySelectorAll(selector),buildRecord).filter(Boolean);
-  root.dataset.particleCount=String(records.reduce((sum,r)=>sum+r.obj.geometry.attributes.position.count,0));
-  dirty=false;
-}
-function makeNetwork(){
-  netScene=new Scene();netGroup=new Group();netScene.add(netGroup);
-  neuralCamera=new PerspectiveCamera(38,1,.1,30);neuralCamera.position.z=5.2;
-  const p=[],seed=[],edges=[],list=[];const n=innerWidth<720?150:240;
-  for(let i=0;i<n;i++){
-    const y=1-2*(i+.5)/n,a=i*2.39996323,r=Math.sqrt(1-y*y),radius=1.15+.18*Math.sin(i*7.7);
-    const v=new Vector3(Math.cos(a)*r*radius,y*radius,Math.sin(a)*r*radius);
-    list.push(v);p.push(v.x,v.y,v.z);seed.push(Math.random());
-  }
-  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-    const d=list[i].distanceTo(list[j]);if(d<.40){edges.push(...list[i].toArray(),...list[j].toArray());}
-  }
-  const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(p,3));g.setAttribute('seed',new Float32BufferAttribute(seed,1));
-  netPoints=new Points(g,new ShaderMaterial({vertexShader:networkVertex,fragmentShader:pointFragment,transparent:true,depthWrite:false,uniforms:{clock:{value:0},ratio:{value:neural.getPixelRatio()},tint:{value:color('--ac')},secondary:{value:color('--indigo')}}}));
-  const lines=new BufferGeometry();lines.setAttribute('position',new Float32BufferAttribute(edges,3));
-  const lineObj=new LineSegments(lines,new LineBasicMaterial({color:color('--indigo'),transparent:true,opacity:.32,depthWrite:false}));
-  netGroup.add(lineObj,netPoints);
-  new MutationObserver(()=>{netPoints.material.uniforms.tint.value=color('--ac');netPoints.material.uniforms.secondary.value=color('--indigo');lineObj.material.color=color('--indigo');}).observe(root,{attributes:true,attributeFilter:['data-theme']});
-}
-function resize(){
-  renderer.setSize(innerWidth,innerHeight,false);
-  camera.left=0;camera.right=innerWidth;camera.top=0;camera.bottom=-innerHeight;camera.updateProjectionMatrix();
-  const r=stage.getBoundingClientRect();neural.setSize(Math.max(r.width,1),Math.max(r.height,1),false);neuralCamera.aspect=r.width/Math.max(r.height,1);neuralCamera.updateProjectionMatrix();
-  dirty=true;wake();
-}
-function frame(now){
-  raf=0;if(paused||lost||document.hidden){last=0;return;}
-  if(last && now-last < (innerWidth<720?30:14)){wake();return;}
-  const dt=last?Math.min(now-last,50):16;last=now;time+=dt/1000;
-  if(dirty)rebuild();
-  let visible=0;
-  for(const r of records){
-    const b=r.el.getBoundingClientRect(), shown=b.width>0&&b.height>0&&b.bottom>0&&b.top<innerHeight;
-    r.obj.visible=shown;
-    if(!shown)continue;
-    visible++;
-    r.obj.position.set(b.left,-b.top,0);
-    r.mat.uniforms.clock.value=time;r.mat.uniforms.mouse.value.set(pointer.x-b.left,-(pointer.y-b.top));
-    if(!r.shown){r.shown=true;r.el.classList.add('particle-ready');gsap.to(r.mat.uniforms.morph,{value:1,duration:1.2,ease:'power3.out'});}
-  }
-  renderer.render(scene,camera);
-  const a=stage.getBoundingClientRect();
-  if(a.bottom>0&&a.top<innerHeight){
-    tilt.lerp(desired,0.055);netGroup.rotation.y=time*.22+tilt.x*.5;netGroup.rotation.x=.22+tilt.y*.35;
-    netPoints.material.uniforms.clock.value=time;neural.render(netScene,neuralCamera);
-  }
-  if(visible || (a.bottom>0&&a.top<innerHeight))wake();else last=0;
-}
-async function init(){
-  if(!stage||!ctx)return;
-  toggle.addEventListener('click',()=>{if(lost)return;paused=!paused;setMode();});
-  media.addEventListener('change',e=>{paused=e.matches;setMode();});
-  try {
-    renderer=new WebGLRenderer({alpha:true,antialias:false,powerPreference:'low-power'});
-    neural=new WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
-  } catch(e){return;}
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));neural.setPixelRatio(Math.min(devicePixelRatio,1.5));
-  overlay=renderer.domElement;overlay.className='particle-overlay';overlay.setAttribute('aria-hidden','true');document.body.append(overlay);
-  neural.domElement.setAttribute('aria-hidden','true');stage.append(neural.domElement);
-  [overlay,neural.domElement].forEach(c=>c.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback();}));
-  scene=new Scene();camera=new OrthographicCamera(0,innerWidth,0,-innerHeight,-100,100);camera.position.z=50;
-  makeNetwork();
-  await document.fonts.ready;
-  resize();
-  new ResizeObserver(resize).observe(stage);
-  addEventListener('resize',resize,{passive:true});
-  addEventListener('scroll',wake,{passive:true});
-  new MutationObserver(()=>{dirty=true;wake();}).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});
-  addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;pointer.set(e.clientX,e.clientY);const b=stage.getBoundingClientRect();desired.set(clamp((e.clientX-b.left)/b.width-.5,-.5,.5),clamp((e.clientY-b.top)/b.height-.5,-.5,.5));},{passive:true});
-  document.addEventListener('pointerleave',()=>{pointer.set(-1e4,-1e4);desired.set(0,0);});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;last=0;}else wake();});
-  setMode();
-}
-init().catch(fallback);
+import {WebGLRenderer,Scene,OrthographicCamera,BufferGeometry,Float32BufferAttribute,ShaderMaterial,Points,Vector2,Color} from 'three';
+import gsap from 'gsap';
+import {CONFIG,shape,random} from './shapes.js';
+const root=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)'),toggle=document.querySelector('.motion-toggle');
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+$('.about-copy').innerHTML=$('.about').innerHTML;$('.want-copy').innerHTML=$('.want').innerHTML;
+const projects=$$('.tp-body h4, .tl-panel h4');const forms=['layers','core','cube','network'];
+const list=$('.project-list');projects.forEach((h,i)=>{const b=document.createElement('button');b.innerHTML=h.innerHTML;b.dataset.project=i;b.setAttribute('aria-pressed',String(i===0));const a=document.createElement('div');a.className='project-entry';a.append(b);list.append(a);b.addEventListener('click',()=>{$$('.project-list button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('#project-stage').dataset.shape=forms[i%forms.length];selected=null;});const link=document.createElement('a');link.href='#'+h.closest('.tl-panel').id;link.innerHTML='<span lang="ru">Подробнее ↗</span><span lang="en">Details ↗</span>';link.addEventListener('click',()=>{const t=document.querySelector('[aria-controls="'+h.closest('.tl-panel').id+'"]');if(t&&!t.matches('[aria-expanded=true]'))t.click();});a.append(link);const desc=h.nextElementSibling; if(desc){const summary=document.createElement('p');summary.className='project-summary';summary.innerHTML=desc.matches('ul')?desc.firstElementChild.innerHTML:desc.innerHTML;a.append(summary);}});
+$$('[data-shape-select]').forEach(b=>b.onclick=()=>{$$('[data-shape-select]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('#expertise-stage').dataset.shape=b.dataset.shapeSelect;selected=null;});
+const stack=$('.stack-stage');for(const tag of $$('#skills .tags li')){tag.tabIndex=0;const change=()=>{stack.dataset.shape=['core','layers','agents','cube','scan'][tag.textContent.length%5];selected=null;};tag.addEventListener('pointerenter',change);tag.addEventListener('focus',change);}
+let selected=null,renderer,ctx,canvas,scene,camera,geometry,mat,cloud,raf=0,paused=reduce.matches,lost=false,quality=innerWidth<720?CONFIG.mobile:CONFIG.desktop, count=quality, from,target, t0=0, last=0,slow=0,frameCount=0,mouse=new Vector2(-1e4,-1e4),center=new Vector2(),size={w:1,h:1}, blend={value:1},activeText,frame=0;
+const fallback=()=>{canvas=document.createElement('canvas');ctx=canvas.getContext('2d');quality=Math.min(quality,6500);count=quality;root.dataset.engine='canvas'};
+const vertex=`attribute vec3 aTarget;attribute float aSeed;uniform float uMorph,uTime,uDpr,uKind;uniform vec2 uCenter,uMouse;varying float vSeed,vDepth;void main(){float t=smoothstep(aSeed*.28,.72+aSeed*.28,uMorph);vec3 p=mix(position,aTarget,t);float wave=sin(t*3.14159)*(.4+aSeed)*40.;p.xy+=vec2(cos(aSeed*81.+t*6.),sin(aSeed*57.+t*7.))*wave;p.z+=wave*sin(aSeed*39.);float angle=uKind*(uTime*.22);p.xz=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*p.xz;p.y+=sin(uTime*1.5+aSeed*90.)*(1.+uKind*2.);float perspective=1.+p.z*.0013*uKind;p.xy*=perspective;p.xy+=uCenter;vec2 d=p.xy-uMouse;float distance=length(d);p.xy+=normalize(d+vec2(.01))*74.*exp(-distance*distance/6500.);vSeed=aSeed;vDepth=p.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(p.xy,0.,1.);gl_PointSize=clamp((1.05+aSeed*1.5+p.z*.003)*uDpr,1.,5.);}`;
+const fragment=`uniform vec3 uColor,uIndigo;varying float vSeed,vDepth;void main(){float d=length(gl_PointCoord-.5);float a=1.-smoothstep(.15,.5,d);vec3 c=mix(uColor,uIndigo,smoothstep(.64,.99,vSeed)*.85);gl_FragColor=vec4(c,a*(.55+vSeed*.45));}`;
+function init(){try{renderer=new WebGLRenderer({alpha:true,antialias:false});canvas=renderer.domElement;scene=new Scene();camera=new OrthographicCamera(0,1,1,0,-10,10);camera.position.z=2;geometry=new BufferGeometry();mat=new ShaderMaterial({transparent:true,depthTest:false,uniforms:{uMorph:{value:1},uTime:{value:0},uDpr:{value:1},uKind:{value:0},uCenter:{value:center},uMouse:{value:mouse},uColor:{value:new Color(CONFIG.turquoise)},uIndigo:{value:new Color(CONFIG.indigo)}},vertexShader:vertex,fragmentShader:fragment});cloud=new Points(geometry,mat);cloud.frustumCulled=false;scene.add(cloud);root.dataset.engine='webgl';canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;activeText?.classList.remove('particle-ready');root.dataset.motion='fallback'});canvas.addEventListener('webglcontextrestored',()=>{lost=false;selected=null;root.dataset.motion='running';wake()});}catch{fallback()}canvas.className='particle-overlay';canvas.setAttribute('aria-hidden','true');document.body.append(canvas);resize();toggle.hidden=false;toggle.onclick=()=>{paused=!paused;mode()};reduce.addEventListener('change',e=>{paused=e.matches;mode()});mode();}
+function resize(){const dpr=Math.min(devicePixelRatio,CONFIG.dpr);if(renderer){renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight);camera.right=innerWidth;camera.top=innerHeight;camera.updateProjectionMatrix();mat.uniforms.uDpr.value=dpr}else{canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}selected=null;wake()}
+function mode(){root.dataset.motion=paused?'paused':'running';toggle.setAttribute('aria-pressed',String(paused));toggle.innerHTML=paused?'<span lang=ru>Запуск</span><span lang=en>Play</span>':'<span lang=ru>Пауза</span><span lang=en>Pause</span>';canvas.style.display=paused?'none':'';if(paused)activeText?.classList.remove('particle-ready');else{selected=null;wake()}}
+function anchors(){return [...$$('h1,.sh h2,.fact b,.st b,.aw-big b,.morph-stage,.foot h2')].filter(e=>e.getBoundingClientRect().height>0)}
+function choose(){if(scrollY<100)return $('h1');const y=innerHeight*.43;let best=null,dist=Infinity;for(const e of anchors()){const b=e.getBoundingClientRect();if(b.bottom<70||b.top>innerHeight-30)continue;const d=Math.abs(b.top+b.height/2-y)+(e.matches('.morph-stage')?-35:0);if(d<dist){dist=d;best=e}}return best}
+function visibleText(e){if(e.matches('h1'))return [...e.querySelectorAll('span[lang="'+root.lang+'"] .ln')].map(x=>x.innerText).join('\n');return e.innerText.trim()}
+function switchTo(e,b){const kind=e.dataset.shape||'text', label=kind==='text'?visibleText(e):'';let next=shape(kind,count,b.width,b.height,label);if(e.matches('h1')&&innerWidth>0){const nb=$('.neural-stage').getBoundingClientRect(),nn=Math.floor(count*.36),network=shape('network',nn,nb.width,nb.height);const sx=nb.left+nb.width/2-b.left-b.width/2,sy=b.top+b.height/2-nb.top-nb.height/2;for(let i=0;i<nn;i++){let j=(count-nn+i)*3;next[j]=network[i*3]+sx;next[j+1]=network[i*3+1]+sy;next[j+2]=network[i*3+2]}}const old=target;if(old&&from&&old.length===next.length){const v=blend.value;for(let i=0;i<old.length;i++)from[i]+= (old[i]-from[i])*v;}else{from=new Float32Array(next.length);const r=random();for(let i=0;i<next.length;i++)from[i]=(r()-.5)*Math.min(b.width,b.height)*2;}target=next;selected=e;size={w:b.width,h:b.height};activeText?.classList.remove('particle-ready');activeText=kind==='text'?e:null;gsap.killTweensOf(blend);blend.value=0;gsap.to(blend,{value:1,duration:CONFIG.morph,ease:'power2.inOut'});if(renderer){geometry.setAttribute('position',new Float32BufferAttribute(from,3));geometry.setAttribute('aTarget',new Float32BufferAttribute(target,3));const r=random();geometry.setAttribute('aSeed',new Float32BufferAttribute(Float32Array.from({length:count},r),1));geometry.setDrawRange(0,count)}root.dataset.shape=kind;root.dataset.particleCount=String(count);root.dataset.scene=e.closest('section,footer')?.id||'top';}
+function draw(now){raf=0;if(paused||lost||document.hidden)return;const dt=last?now-last:16;last=now;if(dt>38)slow++;frameCount++;if(frameCount>=120){if(slow>75&&count>CONFIG.min){count=Math.max(CONFIG.min,Math.floor(count*.65));if(renderer){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.85));mat.uniforms.uDpr.value=renderer.getPixelRatio()}selected=null;}slow=0;frameCount=0;}const e=choose();if(!e){canvas.style.opacity='0';activeText?.classList.remove('particle-ready');wake();return}canvas.style.opacity='1';const b=e.getBoundingClientRect();if(selected!==e||Math.abs(size.w-b.width)>3||Math.abs(size.h-b.height)>3)switchTo(e,b);const kind=e.dataset.shape||'text';center.set(b.left+b.width/2,innerHeight-b.top-b.height/2);if(renderer){mat.uniforms.uTime.value=now/1000;mat.uniforms.uMorph.value=blend.value;mat.uniforms.uKind.value=kind==='text'?0:1;mat.uniforms.uColor.value.set(root.dataset.theme==='light'?'#007e76':CONFIG.turquoise).convertLinearToSRGB();mat.uniforms.uIndigo.value.set(CONFIG.indigo).convertLinearToSRGB();renderer.render(scene,camera)}else{ctx.clearRect(0,0,innerWidth,innerHeight);const a=kind==='text'?0:now*.00022,cs=Math.cos(a),sn=Math.sin(a),v=blend.value;ctx.fillStyle=root.dataset.theme==='light'?'#007e76':CONFIG.turquoise;for(let i=0;i<count;i++){const j=i*3,x=from[j]+(target[j]-from[j])*v,y=from[j+1]+(target[j+1]-from[j+1])*v,z=from[j+2]+(target[j+2]-from[j+2])*v;let px=center.x+x*cs-z*sn,py=innerHeight-center.y-y+Math.sin(now*.001+i)*1.3;const dx=px-mouse.x,dy=py-(innerHeight-mouse.y),d=Math.hypot(dx,dy);if(d<80&&d>0){px+=dx/d*(80-d)*.6;py+=dy/d*(80-d)*.6}ctx.globalAlpha=.6+(i%7)*.055;ctx.fillRect(px,py,1.5,1.5)}ctx.globalAlpha=1}if(activeText){activeText.classList.toggle('particle-ready',blend.value>.9)}root.dataset.frames=String(++frame);wake()}
+function wake(){if(canvas&&!raf&&!paused&&!lost&&!document.hidden)raf=requestAnimationFrame(draw)}
+addEventListener('pointermove',e=>{mouse.set(e.clientX,innerHeight-e.clientY)},{passive:true});addEventListener('pointerleave',()=>mouse.set(-1e4,-1e4));addEventListener('resize',()=>{if(canvas)resize()});document.addEventListener('visibilitychange',()=>{last=0;wake()});new MutationObserver(()=>{selected=null;wake()}).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});
+document.fonts.ready.then(init);
