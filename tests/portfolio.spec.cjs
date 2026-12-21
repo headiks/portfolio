@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 test('one continuous scene, navigation, localization and contact controls',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1440,height:900});await page.goto('./');
  const root=page.locator('html');await expect(root).toHaveAttribute('data-engine','webgl');await expect(root).toHaveAttribute('data-shape','text');await expect(page.locator('canvas')).toHaveCount(1);await expect(page.locator('h1')).toHaveClass(/particle-ready/);await page.screenshot({path:info.outputPath('hero.png')});
- for(const id of ['about','fit','projects','skills','contact','about']){await page.locator('#'+id+' .morph-stage, #'+id+' h2').first().scrollIntoViewIfNeeded();await expect(root).toHaveAttribute('data-scene',id);await expect(page.locator('canvas')).toHaveCount(1);await page.screenshot({path:info.outputPath(id+'.png')});}
+ for(const id of ['about','fit','projects','skills','contact','about']){const stage=page.locator('#'+id+' .morph-stage').first();const target=await stage.count()?stage:page.locator('#'+id+' h2').first();await target.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(root).toHaveAttribute('data-scene',id);await expect(page.locator('canvas')).toHaveCount(1);await page.screenshot({path:info.outputPath(id+'.png')});}
  await page.locator('#project-stage').scrollIntoViewIfNeeded();await page.locator('[data-project="2"]').click();await expect(root).toHaveAttribute('data-shape','cube');await page.locator('[data-lang-btn=en]').click();await expect(root).toHaveAttribute('lang','en');await page.locator('[data-lang-btn=ru]').click();await page.locator('.motion-toggle').click();await expect(root).toHaveAttribute('data-motion','paused');await page.locator('[data-cert-open]').click();await expect(page.locator('#cert')).toBeVisible();await page.keyboard.press('Escape');expect(errors).toEqual([]);
 });
 for(const [width,height] of [[2560,1440],[1920,1080],[1366,768],[1024,768],[768,1024],[430,932],[390,844],[360,800]])test('layout '+width,async({page})=>{await page.setViewportSize({width,height});await page.goto('./');await expect(page.locator('h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(await page.locator('.neural-stage').evaluate(e=>e.getBoundingClientRect().width)).toBeGreaterThan(100);});
@@ -49,4 +49,28 @@ test('updated resume dates, experience metrics and RU/EN agree',async({page})=>{
  await expect(page.locator('.about [lang=en]')).toContainText('over 3 years of commercial experience');
  await expect(page.locator('#tab-smarta .tl-when [lang=en]')).toHaveText('Mar 2026 — present');
  await expect(page.locator('#skills')).not.toContainText('k3s');
+});
+test('five semantic 3D expertise illustrations, particle titles, and 4x cursor radius',async({page},info)=>{
+ await page.setViewportSize({width:1440,height:900});await page.goto('./');
+ await expect(page.locator('html')).toHaveAttribute('data-pointer-radius','128');
+ const stage=page.locator('#expertise-stage'),caption=page.locator('.expert-label');
+ await stage.scrollIntoViewIfNeeded();
+ for(const [id,title] of [['llm','LLM'],['rag','RAG'],['agents','AI Agents'],['backend','Backend'],['cv','Computer Vision']]){
+  const button=page.locator('[data-shape-select=expert-'+id+']');await button.click();
+  await expect(button).toHaveAttribute('aria-pressed','true');await expect(stage).toHaveAttribute('data-shape','expert-'+id);
+  await expect(caption).toHaveText(title);await expect(caption).toHaveClass(/particle-ready/);
+  await expect.poll(async()=>Number(await stage.getAttribute('data-particle-depth'))).toBeGreaterThan(30);
+  await expect.poll(async()=>Number(await stage.getAttribute('data-particle-count'))).toBeGreaterThan(1000);
+  await page.waitForTimeout(1400);await page.screenshot({path:info.outputPath(id+'.png')});
+ }
+ await expect(page.locator('canvas')).toHaveCount(1);await page.locator('[data-lang-btn=en]').click();await expect(page.locator('html')).toHaveAttribute('lang','en');
+});
+test('mobile expertise switch stays with its image and localized description',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('./');
+ const cv=page.locator('[data-shape-select=expert-cv]');await cv.scrollIntoViewIfNeeded();await cv.click();
+ await expect(page.locator('.expert-label')).toHaveText('Computer Vision');
+ await expect(page.locator('.expert-detail [lang=ru]')).toBeVisible();
+ await expect(page.locator('.expert-detail [lang=ru]')).toContainText('Детекция');
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await page.waitForTimeout(1400);await page.screenshot({path:info.outputPath('mobile-cv.png')});
 });
