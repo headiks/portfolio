@@ -7,3 +7,32 @@ test('one continuous scene, navigation, localization and contact controls',async
 });
 for(const [width,height] of [[2560,1440],[1920,1080],[1366,768],[1024,768],[768,1024],[430,932],[390,844],[360,800]])test('layout '+width,async({page})=>{await page.setViewportSize({width,height});await page.goto('./');await expect(page.locator('h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(await page.locator('.neural-stage').evaluate(e=>e.getBoundingClientRect().width)).toBeGreaterThan(100);});
 test('Canvas fallback without WebGL',async({page})=>{await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith('webgl'))return null;return original.call(this,type,...args)}});await page.goto('./');await expect(page.locator('html')).toHaveAttribute('data-engine','canvas');await expect(page.locator('h1')).toHaveClass(/particle-ready/);await expect(page.locator('canvas')).toHaveCount(1);});
+test('no text flash during delayed startup, real depth and continuously rotating award',async({page},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ let release; const gate=new Promise(r=>release=r);
+ await page.route('**/motion.bundle.js',async route=>{await gate;await route.continue()});
+ const load=page.goto('./',{waitUntil:'load'});
+ try{
+  await expect(page.locator('h1')).toBeAttached();
+  await expect(page.locator('html')).toHaveAttribute('data-motion','loading');
+  expect(await page.locator('h1 .ln').first().evaluate(e=>getComputedStyle(e).color)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+ }finally{release()}
+ await load;await expect(page.locator('html')).toHaveAttribute('data-motion','running');
+ expect(Number(await page.locator('h1').getAttribute('data-particle-depth'))).toBeGreaterThan(10);
+ await page.locator('.aw-big b').scrollIntoViewIfNeeded();
+ await expect.poll(async()=>Number(await page.locator('.aw-big b').getAttribute('data-particle-depth'))).toBeGreaterThan(15);
+ const angle=Number(await page.locator('.aw-big b').getAttribute('data-particle-angle'));
+ await expect.poll(async()=>Number(await page.locator('.aw-big b').getAttribute('data-particle-angle'))).toBeGreaterThan(angle+.12);
+ await page.screenshot({path:info.outputPath('volumetric-award.png')});
+ const box=await page.locator('.aw-big b').boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+ await page.waitForTimeout(300);await page.mouse.move(1,1);
+ await expect(page.locator('html')).toHaveAttribute('data-motion','running');
+});
+test('failed animation remains accessible and reduced motion uses normal text',async({page})=>{
+ await page.route('**/motion.bundle.js',r=>r.abort());await page.goto('./');
+ await expect(page.locator('html')).toHaveAttribute('data-motion','fallback');
+ expect(await page.locator('h1 .ln').first().evaluate(e=>getComputedStyle(e).color)).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+ await page.unroute('**/motion.bundle.js');await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('data-motion','paused');
+ expect(await page.locator('h1 .ln').first().evaluate(e=>getComputedStyle(e).color)).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+});
