@@ -17,3 +17,8 @@ export function shape(kind,n,w,h,label=''){
  }return out
 }
 export function sampleGeometry(geometry,n,w,h){const p=geometry.getAttribute('position'),r=random(),out=new Float32Array(n*3);geometry.computeBoundingBox();const b=geometry.boundingBox,scale=Math.min(w,h)*.8/Math.max(b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);for(let i=0;i<n;i++){const j=Math.floor(r()*p.count);out.set([(p.getX(j)-(b.min.x+b.max.x)/2)*scale,(p.getY(j)-(b.min.y+b.max.y)/2)*scale,(p.getZ(j)-(b.min.z+b.max.z)/2)*scale],i*3)}return out}
+// SVG and image targets: rasterize once, never in the render loop. Supply a
+// same-origin decoded HTMLImageElement (SVG, PNG, etc.) to preserve canvas access.
+export function sampleImage(image,n,w,h){
+ const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const ctx=c.getContext('2d',{willReadFrequently:true});const s=Math.min(w/image.naturalWidth,h/image.naturalHeight);ctx.drawImage(image,(w-image.naturalWidth*s)/2,(h-image.naturalHeight*s)/2,image.naturalWidth*s,image.naturalHeight*s);const d=ctx.getImageData(0,0,c.width,c.height).data,pts=[];for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2)if(d[(y*c.width+x)*4+3]>100)pts.push([x-w/2,h/2-y]);if(!pts.length)return shape('core',n,w,h);const out=new Float32Array(n*3),r=random();for(let i=0;i<n;i++){const p=pts[Math.floor(r()*pts.length)];out.set([p[0],p[1],(r()-.5)*8],i*3)}return out;
+}
