@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="motion.css">
 <script src="app.js"></script>
-<script src="motion.bundle.js" defer></script>
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.dataset.motion='loading';window.particleBootTimeout=setTimeout(()=>{if(document.documentElement.dataset.motion==='loading')document.documentElement.dataset.motion='fallback'},8000)}</script>
+<script src="motion.bundle.js" defer onerror="document.documentElement.dataset.motion='fallback'"></script>
 </head>
 <body>
 <a class="skip" href="#main"><span lang="ru">К содержимому</span><span lang="en">Skip to content</span></a>
