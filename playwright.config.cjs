@@ -1,0 +1,2 @@
+const {defineConfig}=require('@playwright/test');
+module.exports=defineConfig({testDir:'tests',timeout:45000,reporter:[['list'],['html',{open:'never'}]],use:{baseURL:'http://127.0.0.1:8779/portfolio/',launchOptions:{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']},screenshot:'only-on-failure',trace:'retain-on-failure'},webServer:{command:'python3 -m http.server 8779 --directory .build',url:'http://127.0.0.1:8779/portfolio/',reuseExistingServer:!process.env.CI}});
