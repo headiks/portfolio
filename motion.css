@@ -140,3 +140,5 @@ html.js .rv,html.js [data-stagger]>*{opacity:1!important;transform:none!importan
 :root[data-motion=fallback] .particle-ready,:root[data-motion=fallback] .particle-ready *{color:var(--ac)!important}
 @media(max-width:900px){.scene-nav{display:none}.scene-layout{grid-template-columns:1fr;gap:16px}.scene-layout .morph-stage{height:260px}.hero{min-height:0}.hero .neural-stage{height:230px}}
 @media(max-width:719px){.hero .scroll-next{order:8}.hero h1{font-size:clamp(46px,15vw,80px)}.fit>div,.skills>div{display:block}.fit dt{margin-bottom:10px}.scene-layout .morph-stage{height:220px}.hero .neural-stage{min-height:180px;height:200px}.fact b{font-size:clamp(24px,6vw,38px)}.sh h2{font-size:clamp(30px,8vw,48px)}}
+.project-summary{display:none;color:var(--mu);font-size:14px;line-height:1.55;margin-bottom:22px}
+.project-entry:has(button[aria-pressed=true]) .project-summary{display:block}
