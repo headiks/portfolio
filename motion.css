@@ -145,3 +145,13 @@ html.js .rv,html.js [data-stagger]>*{opacity:1!important;transform:none!importan
 @media(max-width:719px){.hero{align-items:stretch}.hero .neural-stage{width:100%}}
 #project-stage{align-self:start}
 @media(min-width:901px){#project-stage{position:sticky;top:100px}}
+/* Hide semantic glyphs from the first paint, only while the renderer owns them. */
+:root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) :is(h1,.sh h2,.fact b,.st b,.aw-big b,.foot h2),
+:root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) :is(h1,.sh h2,.fact b,.st b,.aw-big b,.foot h2) * {
+ color:transparent!important;text-shadow:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ :root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) :is(h1,.sh h2,.fact b,.st b,.aw-big b,.foot h2),
+ :root:is([data-motion=loading],[data-motion=ready],[data-motion=running]) :is(h1,.sh h2,.fact b,.st b,.aw-big b,.foot h2) * {color:inherit!important}
+}
+.particle-overlay{pointer-events:none;position:fixed;inset:0;z-index:5}
